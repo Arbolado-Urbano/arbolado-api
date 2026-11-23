@@ -21,6 +21,7 @@ class Registro extends Model
         'altura_copa',
         'altura_tronco',
         'cobertura',
+        'vitalidad',
         'inclinacion',
         'estado_fitosanitario',
         'etapa_desarrollo',

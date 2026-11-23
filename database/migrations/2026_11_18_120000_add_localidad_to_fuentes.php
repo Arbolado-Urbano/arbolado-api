@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('fuentes', function (Blueprint $table) {
-            $table->string('localidad')->nullable()->after('lng')->comment('Localidad asignada a los árboles cargados por censistas de esta fuente');
+            $table->string('localidad')->nullable()->after('censo_org')->comment('Localidad asignada a los árboles cargados por censistas de esta fuente');
         });
     }
 

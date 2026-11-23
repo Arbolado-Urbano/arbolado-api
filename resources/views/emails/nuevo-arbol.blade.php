@@ -68,6 +68,11 @@
       <b>Cobertura de copa:</b> {{$data['cobertura']}}%
     </li>
   @endisset
+  @isset($data['vitalidad'])
+    <li>
+      <b>Vitalidad:</b> {{ [1 => 'Vigoroso', 2 => 'Vigor medio', 3 => 'Poca vitalidad', 4 => 'Seco'][$data['vitalidad']] ?? $data['vitalidad'] }}
+    </li>
+  @endisset
   @isset($data['inclinacion'])
     <li>
       <b>Inclinación:</b> {{$data['inclinacion']}}º
