@@ -165,7 +165,7 @@ class ArbolesController extends Controller
                 }
                 $index = 1;
                 $idCenso = null;
-                if ($data["block"]) {
+                if (!empty($data["block"])) {
                     $idCensoBase = strtoupper("$data[block]");
                     do {
                         $idCenso = "$idCensoBase-$index";
@@ -204,8 +204,9 @@ class ArbolesController extends Controller
                 if ($user->source->email) {
                     $especie = Especie::select(['nombre_cientifico', 'nombre_comun'])->where('id', $especieId)->first();
                     $emailData = array_merge($treeData, $recordData, [
+                        'fuente_nombre' => $user->source->nombre,
                         'block' => $data['block'] ?? null,
-                        'street' => $data['street'],
+                        'street' => $data['street'] ?? null,
                         'streetNumber' => $data['streetNumber'] ?? null,
                         'especie_nombre_cientifico' => $especie->nombre_cientifico,
                         'especie_nombre_comun' => $especie->nombre_comun,

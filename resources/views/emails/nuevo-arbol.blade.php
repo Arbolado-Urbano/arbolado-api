@@ -2,23 +2,34 @@
 
 # Nuevo árbol recibido
 
+**Censo**: {{ $data['fuente_nombre'] }}
+
 **Censista**: {{ !empty($data['censista_nombre']) ? $data['censista_nombre'] . ' (' . $data['censista_codigo'] . ')' : $data['censista_codigo'] }}
 
 **Datos**:
 
 <ul>
   <li>
-    <b>ID:</b> {{ $data['id_censo'] }}
+    <b>ID:</b> {{ $data['arbol_id'] }}
   </li>
   <li>
     <b>Ubicación:</b> <a href="https://maps.google.com/?q={{$data['lat']}},{{$data['lng']}}">{{$data['lat']}},{{$data['lng']}}</a>
   </li>
-  <li>
-    <b>Manzana:</b> {{strtoupper($data['block'])}}
-  </li>
-  <li>
-    <b>Orientación:</b> {{strtoupper($data['orientation'])}}
-  </li>
+  @isset($data['block'])
+    <li>
+      <b>Manzana:</b> {{strtoupper($data['block'])}}
+    </li>
+  @endisset
+  @isset($data['street'])
+    <li>
+      <b>Calle:</b> {{$data['street']}}
+    </li>
+  @endisset
+  @isset($data['streetNumber'])
+    <li>
+      <b>Número de puerta:</b> {{$data['streetNumber']}}
+    </li>
+  @endisset
   <li>
     <b>Especie:</b> {{ !empty($data['especie_nombre_comun']) ? $data['especie_nombre_comun'] . ' (' . $data['especie_nombre_cientifico'] . ')' : $data['especie_nombre_cientifico'] }}
   </li>
