@@ -19,7 +19,7 @@ class ModerarAporteController extends Controller
             'altura' => 'nullable|numeric|min:0',
             'diametro_a_p' => 'nullable|numeric|min:0',
             'diametro_copa' => 'nullable|numeric|min:0',
-            'inclinacion' => 'nullable|string|max:255',
+            'inclinacion' => 'nullable|integer',
             'estado_fitosanitario' => 'nullable|string|max:255',
             'etapa_desarrollo' => 'nullable|string|max:255',
             'notas' => 'nullable|string',

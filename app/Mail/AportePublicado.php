@@ -24,7 +24,7 @@ class AportePublicado extends Mailable
                 : '🌳 ¡Se publicaron tus aportes en Arbolado Urbano!'));
 
         if (isset($this->datos['mensaje'])) {
-            $mensaje = (string) $this->datos['mensaje'];
+            $mensaje = str_replace(["\r\n", "\r"], "\n", (string) $this->datos['mensaje']);
             // Escape first; only known, HTTPS destinations become HTML links.
             $parts = preg_split('~(https://[^\\s<>]+|(?<![\\w/])arboladourbano\\.com)~u', $mensaje, -1, PREG_SPLIT_DELIM_CAPTURE);
             $html = '';
@@ -41,7 +41,9 @@ class AportePublicado extends Mailable
                     $html .= $escaped;
                 }
             }
-            return $this->subject($asunto)->html('<!doctype html><html><body><div style="font-family:Arial,sans-serif;line-height:1.5;white-space:pre-wrap">' . $html . '</div></body></html>');
+            // Saltos de línea como <br>: muchos clientes de correo ignoran white-space:pre-wrap
+            $html = nl2br($html, false);
+            return $this->subject($asunto)->html('<!doctype html><html><body><div style="font-family:Arial,sans-serif;line-height:1.5">' . $html . '</div></body></html>');
         }
 
         return $this->subject($asunto)->markdown('emails.aporte-publicado', ['datos' => $this->datos]);

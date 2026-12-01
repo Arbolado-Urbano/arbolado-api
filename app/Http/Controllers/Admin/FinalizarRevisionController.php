@@ -25,6 +25,12 @@ class FinalizarRevisionController extends Controller
         return compact('fuente', 'aportes', 'aprobados', 'rechazados');
     }
 
+    private function urlMapa(Fuente $fuente): ?string
+    {
+        if (!$fuente->slug) return null;
+        return str_replace('{slug}', rawurlencode((string) $fuente->slug), config('services.arbolado_mapa_fuente_url'));
+    }
+
     public function preview(int $fuenteId): JsonResponse
     {
         $d = $this->datos($fuenteId);
@@ -32,6 +38,8 @@ class FinalizarRevisionController extends Controller
             'fuente_id' => $fuenteId,
             'nombre' => $d['fuente']->nombre,
             'tiene_email' => filter_var($d['fuente']->email, FILTER_VALIDATE_EMAIL) !== false,
+            'slug' => $d['fuente']->slug,
+            'url_mapa' => $this->urlMapa($d['fuente']),
             'aprobados' => $d['aprobados'],
             'rechazados' => $d['rechazados'],
             'ids' => $d['aportes']->pluck('id'),
@@ -41,11 +49,6 @@ class FinalizarRevisionController extends Controller
 
     public function finalizar(Request $request, int $fuenteId): JsonResponse
     {
-        // Esta fase está restringida a pruebas locales y correo en log.
-        if (!app()->environment('local') || config('mail.default') !== 'log') {
-            return response()->json(['message' => 'Finalización habilitada únicamente en entorno local con MAIL_MAILER=log.'], 403);
-        }
-
         $texto = $request->validate([
             'asunto' => ['required', 'string', 'max:200'],
             'mensaje' => ['required', 'string', 'max:15000'],
@@ -73,18 +76,21 @@ class FinalizarRevisionController extends Controller
             }
             $aprobados = $aportes->where('cargado', -1)->count();
             $rechazados = $aportes->where('cargado', -2)->count();
-            $urlMapa = 'https://arboladourbano.com/fuente/' . rawurlencode((string) $fuente->slug);
-            if ($aprobados && !$fuente->slug) {
+            $urlMapa = $this->urlMapa($fuente);
+            if ($aprobados && !$urlMapa) {
                 throw ValidationException::withMessages(['url_mapa' => 'Falta el slug del colaborador.']);
             }
 
             foreach ($aportes as $aporte) {
                 if ((int) $aporte->cargado === -1) {
-                    $arbol = Arbol::create([
+                    $datosArbol = [
                         'lat' => $aporte->lat,
                         'lng' => $aporte->lng,
                         'especie_id' => $aporte->especie_id,
-                    ]);
+                    ];
+                    // La localidad depende de la fuente; si no tiene se usa el valor por defecto de la tabla
+                    if ($fuente->localidad) $datosArbol['localidad'] = $fuente->localidad;
+                    $arbol = Arbol::create($datosArbol);
                     Registro::create([
                         'arbol_id' => $arbol->id,
                         'fuente_id' => $aporte->fuente_id,
@@ -125,7 +131,7 @@ class FinalizarRevisionController extends Controller
             report($e);
             return response()->json([
                 'estado' => 'publicado_sin_notificar',
-                'message' => 'Los árboles se publicaron, pero falló el registro del correo. No vuelvas a finalizar: no se duplicarán los árboles.',
+                'message' => 'Los árboles se publicaron, pero falló el envío del correo. No vuelvas a finalizar: no se duplicarán los árboles.',
                 'aprobados' => $resultado['aprobados'],
                 'rechazados' => $resultado['rechazados'],
             ], 500);
@@ -136,7 +142,7 @@ class FinalizarRevisionController extends Controller
             'aprobados' => $resultado['aprobados'],
             'rechazados' => $resultado['rechazados'],
             'total' => $resultado['total'],
-            'correo' => 'registrado_en_log',
+            'correo' => 'enviado',
         ]);
     }
 }

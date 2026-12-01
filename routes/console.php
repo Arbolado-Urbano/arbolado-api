@@ -9,7 +9,7 @@ use App\Mail\Pendientes as PendientesCorreo;
 
 // Informar al administrador de aportes y especies pendientes de revisión y aprobación
 Schedule::call(function () {
-    $aportes = Aporte::select(['id'])->where('cargado', 0)->get();
+    $aportes = Aporte::select(['id'])->whereNull('cargado')->get();
     $especies = Especie::select(['id'])->whereNull('familia_id')->get();
     if (count($aportes) > 0 || count($especies) > 0) {
         $email = new PendientesCorreo($especies, $aportes);

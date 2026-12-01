@@ -38,7 +38,8 @@ class AportesPendientesController extends Controller
             ->values();
 
         return response()->json([
-            'total_pendientes' => $aportes->count(),
+            'total_pendientes' => $aportes->whereNull('cargado')->count(),
+            'total_aportes' => $aportes->count(),
             'total_fuentes' => $fuentes->count(),
             'fuentes' => $fuentes,
         ]);
