@@ -7,6 +7,9 @@ use App\Http\Controllers\ArbolesController;
 use App\Http\Controllers\EspeciesController;
 use App\Http\Controllers\FuentesController;
 use App\Http\Controllers\UsuariosController;
+use App\Http\Controllers\Admin\AportesPendientesController;
+use App\Http\Controllers\Admin\FinalizarRevisionController;
+use App\Http\Controllers\Admin\ModerarAporteController;
 
 Route::get('/', function () {
     return "Arbolado Urbano API V1.5.2";
@@ -20,3 +23,12 @@ Route::post('/arboles', [ArbolesController::class, 'add']);
 Route::post('/aportes', [AportesController::class, 'add']);
 Route::post('/usuarios', [UsuariosController::class, 'get']);
 Route::post('/identificar', [EspeciesController::class, 'identify']);
+
+// Moderación administrativa (protegida por token).
+Route::middleware('admin.token')->prefix('admin')->group(function () {
+    Route::get('/aportes/pendientes', [AportesPendientesController::class, 'index']);
+    Route::post('/aportes/{id}/aprobar', [ModerarAporteController::class, 'aprobar'])->whereNumber('id');
+    Route::post('/aportes/{id}/rechazar', [ModerarAporteController::class, 'rechazar'])->whereNumber('id');
+    Route::get('/fuentes/{fuenteId}/revision', [FinalizarRevisionController::class, 'preview'])->whereNumber('fuenteId');
+    Route::post('/fuentes/{fuenteId}/finalizar', [FinalizarRevisionController::class, 'finalizar'])->whereNumber('fuenteId');
+});
