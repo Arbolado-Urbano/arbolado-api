@@ -56,7 +56,9 @@ class ArbolesController extends Controller
 
             if ($request->has('fecha')) {
                 $fecha = Carbon::parse($request->get('fecha'));
-                $query->where('updated_at', '>', $fecha);
+                // ">=" porque "fecha" tiene precisión de segundos: con ">" se perderían los cambios hechos
+                // en el mismo segundo que el último sync. Recibir árboles repetidos es inocuo en el cliente.
+                $query->where('arboles.updated_at', '>=', $fecha);
             }
 
             echo '[';
@@ -133,6 +135,10 @@ class ArbolesController extends Controller
             'height'         => 'nullable|string',
             'diameterTrunk'  => 'nullable|string',
             'diameterCanopy' => 'nullable|string',
+            'place'          => 'nullable|string|in:plantera,cinta verde,plaza-parque',
+            'canopyHeight'   => 'nullable|numeric|min:0',
+            'trunkHeight'    => 'nullable|numeric|min:0',
+            'coverage'       => 'nullable|string|in:1-25,26-50,51-75,76-100',
             'inclination'    => 'nullable|string',
             'health'         => 'nullable|string',
             'development'    => 'nullable|string',
@@ -172,14 +178,19 @@ class ArbolesController extends Controller
                     'lat' => $latLng[0],
                     'lng' => $latLng[1],
                     'id_censo' => $idCenso,
-                    'localidad' => 'Colón',
                     'especie_id' => $especieId,
                 ];
+                // La localidad depende de la fuente del censista; si no tiene se usa el valor por defecto de la tabla
+                if ($user->source->localidad) $treeData['localidad'] = $user->source->localidad;
                 $arbol = Arbol::create($treeData);
                 $recordData = [
                     'altura' => $data['height'] ?? null,
                     'diametro_a_p' => $data['diameterTrunk'] ?? null,
                     'diametro_copa' => $data['diameterCanopy'] ?? null,
+                    'lugar' => $data['place'] ?? null,
+                    'altura_copa' => $data['canopyHeight'] ?? null,
+                    'altura_tronco' => $data['trunkHeight'] ?? null,
+                    'cobertura' => $data['coverage'] ?? null,
                     'inclinacion' => $data['inclination'] ?? null,
                     'estado_fitosanitario' => $data['health'] ?? null,
                     'etapa_desarrollo' => $data['development'] ?? null,
