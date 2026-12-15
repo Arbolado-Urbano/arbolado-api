@@ -14,6 +14,18 @@
 - Las rutas que devuelven datos responden en formato `application/json`.
 - Las rutas `POST` esperan el cuerpo de la petición en formato `multipart/form-data`.
 
+### Rutas de administración
+
+| Ruta                                 | Método | Descripción                                               |
+| ------------------------------------ | ------ | --------------------------------------------------------- |
+| /admin/aportes/pendientes            | GET    | Listar aportes pendientes de revisión agrupados por fuente |
+| /admin/aportes/{id}/aprobar          | POST   | Aprobar un aporte (queda pendiente de finalizar)          |
+| /admin/aportes/{id}/rechazar         | POST   | Rechazar un aporte (queda pendiente de finalizar)         |
+| /admin/fuentes/{fuenteId}/revision   | GET    | Vista previa de la revisión de una fuente                 |
+| /admin/fuentes/{fuenteId}/finalizar  | POST   | Publicar las decisiones y notificar al colaborador        |
+
+Ver [Rutas de administración](#rutas-de-administración-1).
+
 ---
 
 ## `GET /fuentes/{slug}`
@@ -319,3 +331,189 @@ type Response = PlantNetResponse; // https://my.plantnet.org/doc/api/identify
 | ------ | ---------------------------------------------- |
 | `200`  | Éxito. Devuelve la respuesta de PlantNet       |
 | `422`  | Algún campo del cuerpo no superó la validación |
+
+---
+
+# Rutas de administración
+
+Todas las rutas bajo `/admin` requieren el encabezado `Authorization: Bearer <token>`, donde `<token>` es el valor de la variable de entorno `ADMIN_API_TOKEN`. Si el token falta o es incorrecto responden `401` con `{ "message": "Acceso no autorizado" }`.
+
+### Estados de un aporte (`cargado`)
+
+| Valor  | Significado                                      |
+| ------ | ------------------------------------------------ |
+| `null` | Pendiente de revisión                            |
+| `-1`   | Aprobado, pendiente de finalizar                 |
+| `-2`   | Rechazado, pendiente de finalizar                |
+| `1`    | Aprobado y publicado (se creó el árbol)          |
+| `2`    | Rechazado y notificado                           |
+
+El flujo es: aprobar/rechazar cada aporte (`null` → `-1`/`-2`), consultar la vista previa de la fuente y finalizar (`-1` → `1`, `-2` → `2`). Un aporte en `-1` o `-2` puede volver a aprobarse o rechazarse antes de finalizar.
+
+---
+
+## `GET /admin/aportes/pendientes`
+
+Lista los aportes en estado `null`, `-1` o `-2`, agrupados por fuente.
+
+### Respuesta exitosa — `200 OK`
+
+```ts
+type Response = {
+  total_pendientes: number; // Aportes en estado null
+  total_aportes: number;
+  total_fuentes: number;
+  fuentes: {
+    fuente_id: number;
+    nombre: string | null;
+    slug: string | null;
+    cantidad_pendientes: number;
+    cantidad_aprobados_sin_notificar: number;
+    cantidad_rechazados_sin_notificar: number;
+    aportes: Aporte[]; // Incluye las relaciones source y species
+  }[];
+};
+```
+
+---
+
+## `POST /admin/aportes/{id}/aprobar`
+
+Aprueba un aporte, guardando los datos corregidos por el administrador. El aporte pasa a `cargado = -1`.
+
+### Parámetros de ruta
+
+| Parámetro | Tipo    | Requerido | Descripción      |
+| --------- | ------- | --------- | ---------------- |
+| `id`      | integer | Sí        | ID del aporte    |
+
+### Cuerpo de la petición
+
+| Campo                  | Tipo    | Requerido | Descripción                         |
+| ---------------------- | ------- | --------- | ----------------------------------- |
+| `lat`                  | number  | Sí        | Latitud (entre -90 y 90)            |
+| `lng`                  | number  | Sí        | Longitud (entre -180 y 180)         |
+| `especie_id`           | integer | Sí        | ID de una especie existente         |
+| `altura`               | number  | No        | Altura del árbol (≥ 0)              |
+| `diametro_a_p`         | number  | No        | Diámetro a la altura del pecho (≥ 0) |
+| `diametro_copa`        | number  | No        | Diámetro de la copa (≥ 0)           |
+| `inclinacion`          | integer | No        | Inclinación del árbol               |
+| `estado_fitosanitario` | string  | No        | Estado fitosanitario (máx. 255)     |
+| `etapa_desarrollo`     | string  | No        | Etapa de desarrollo (máx. 255)      |
+| `notas`                | string  | No        | Observaciones                       |
+
+### Respuesta exitosa — `200 OK`
+
+```ts
+type Response = { estado: "aprobado_pendiente"; cargado: -1 };
+```
+
+### Códigos de estado
+
+| Código | Descripción                                                          |
+| ------ | -------------------------------------------------------------------- |
+| `200`  | Éxito                                                                |
+| `404`  | No existe un aporte con ese `id`                                     |
+| `422`  | Validación fallida o el aporte ya fue finalizado (`cargado` 1 o 2)   |
+
+---
+
+## `POST /admin/aportes/{id}/rechazar`
+
+Rechaza un aporte. El aporte pasa a `cargado = -2`.
+
+### Parámetros de ruta
+
+| Parámetro | Tipo    | Requerido | Descripción      |
+| --------- | ------- | --------- | ---------------- |
+| `id`      | integer | Sí        | ID del aporte    |
+
+### Respuesta exitosa — `200 OK`
+
+```ts
+type Response = { estado: "rechazado_pendiente"; cargado: -2 };
+```
+
+### Códigos de estado
+
+| Código | Descripción                                          |
+| ------ | ---------------------------------------------------- |
+| `200`  | Éxito                                                |
+| `404`  | No existe un aporte con ese `id`                     |
+| `422`  | El aporte ya fue finalizado (`cargado` 1 o 2)        |
+
+---
+
+## `GET /admin/fuentes/{fuenteId}/revision`
+
+Devuelve una vista previa de las decisiones (aprobados y rechazados) pendientes de finalizar para una fuente.
+
+### Parámetros de ruta
+
+| Parámetro  | Tipo    | Requerido | Descripción     |
+| ---------- | ------- | --------- | --------------- |
+| `fuenteId` | integer | Sí        | ID de la fuente |
+
+### Respuesta exitosa — `200 OK`
+
+```ts
+type Response = {
+  fuente_id: number;
+  nombre: string;
+  tiene_email: boolean; // La fuente tiene un correo válido
+  slug: string | null;
+  url_mapa: string | null; // Construida a partir de ARBOLADO_MAPA_FUENTE_URL
+  aprobados: number;
+  rechazados: number;
+  ids: number[]; // IDs de los aportes a finalizar; se envían a /finalizar
+  puede_finalizar: boolean;
+};
+```
+
+### Códigos de estado
+
+| Código | Descripción                             |
+| ------ | --------------------------------------- |
+| `200`  | Éxito                                   |
+| `404`  | No existe una fuente con ese `fuenteId` |
+
+---
+
+## `POST /admin/fuentes/{fuenteId}/finalizar`
+
+Publica las decisiones de una fuente: crea un árbol y su registro por cada aporte aprobado, marca los aportes como finalizados y envía un correo al colaborador. La publicación es atómica y el correo se envía después; repetir la llamada no duplica árboles.
+
+### Parámetros de ruta
+
+| Parámetro  | Tipo    | Requerido | Descripción     |
+| ---------- | ------- | --------- | --------------- |
+| `fuenteId` | integer | Sí        | ID de la fuente |
+
+### Cuerpo de la petición
+
+| Campo     | Tipo      | Requerido | Descripción                                                      |
+| --------- | --------- | --------- | ---------------------------------------------------------------- |
+| `asunto`  | string    | Sí        | Asunto del correo (máx. 200)                                     |
+| `mensaje` | string    | Sí        | Cuerpo del correo (máx. 15000)                                   |
+| `ids`     | integer[] | Sí        | IDs devueltos por `/revision`; deben coincidir con los actuales  |
+
+### Respuesta exitosa — `200 OK`
+
+```ts
+type Response = {
+  estado: "finalizado";
+  aprobados: number;
+  rechazados: number;
+  total: number;
+  correo: "enviado";
+};
+```
+
+### Códigos de estado
+
+| Código | Descripción                                                                                                                                       |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200`  | Éxito                                                                                                                                             |
+| `404`  | No existe una fuente con ese `fuenteId`                                                                                                           |
+| `422`  | Validación fallida, no hay decisiones pendientes, los `ids` no coinciden con la vista previa, la fuente no tiene correo válido o falta su `slug` |
+| `500`  | Los árboles se publicaron pero falló el envío del correo (`estado: "publicado_sin_notificar"`). No es necesario volver a finalizar               |
