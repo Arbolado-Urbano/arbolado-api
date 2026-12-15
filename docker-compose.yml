@@ -10,5 +10,6 @@ services:
       MYSQL_ALLOW_EMPTY_PASSWORD: TRUE
     volumes:
       - mysql_volume:/var/lib/mysql
+      - ./docker/mysql:/docker-entrypoint-initdb.d:ro
 volumes:
   mysql_volume:

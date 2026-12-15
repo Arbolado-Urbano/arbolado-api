@@ -39,6 +39,16 @@ Este repositorio contiene una API que se comunica con [Arbolado Client](https://
 
 2. Ejecutar el comando `php artisan dev` para levantar una instancia del serivdor de desarrollo.
 
+## Tests
+
+Los tests usan una base de datos MySQL separada, `arbolado_test`, en el mismo servidor configurado en `.env`.
+
+- Si se usa Docker, la base se crea automáticamente al inicializar un volumen nuevo. Para un volumen existente crearla a mano:
+  `docker exec arbolado-api-db-1 sh -c 'mysql -u root -e "CREATE DATABASE IF NOT EXISTS arbolado_test; GRANT ALL PRIVILEGES ON arbolado_test.* TO \"$MYSQL_USER\"@\"%\";"'`
+- Si MySQL se instaló manualmente, crear la base `arbolado_test` y darle permisos al usuario de `.env`.
+
+Ejecutar los tests con `composer test`.
+
 ## Instalación para producción
 
 1. Clonar el proyecto en el servidor.

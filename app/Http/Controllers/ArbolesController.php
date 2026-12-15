@@ -15,6 +15,7 @@ use Carbon\Carbon;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class ArbolesController extends Controller
 {
@@ -229,6 +230,8 @@ class ArbolesController extends Controller
                 }
             });
             return response()->json();
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $th) {
             \Log::error('Nuevo árbol - error al crear nuevo árbol:');
             \Log::error($th);

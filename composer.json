@@ -24,6 +24,12 @@
             "Tests\\": "tests/"
         }
     },
+    "scripts": {
+        "test": [
+            "@php artisan config:clear --ansi",
+            "@php vendor/bin/phpunit"
+        ]
+    },
     "extra": {
         "laravel": {
             "dont-discover": []
@@ -41,6 +47,9 @@
     "minimum-stability": "stable",
     "prefer-stable": true,
     "require-dev": {
-        "laravel/tinker": "^3.0"
+        "fakerphp/faker": "^1.24",
+        "laravel/tinker": "^3.0",
+        "mockery/mockery": "^1.6",
+        "phpunit/phpunit": "^13.4"
     }
 }

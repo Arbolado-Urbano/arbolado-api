@@ -14,6 +14,7 @@ use App\Rules\CaptchaRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class AportesController extends Controller
 {
@@ -118,6 +119,8 @@ class AportesController extends Controller
             }
 
             return response()->json();
+        } catch (HttpExceptionInterface $e) {
+            throw $e;
         } catch (\Throwable $th) {
             \Log::error('Nuevo aporte - error al crear nuevo aporte:');
             \Log::error($th);
