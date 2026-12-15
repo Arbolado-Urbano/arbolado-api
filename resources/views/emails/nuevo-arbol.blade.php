@@ -10,6 +10,9 @@
 
 <ul>
   <li>
+    <b>Enlace:</b> <a href="{{config('app.client_url')}}/arbol/{{$data['arbol_id']}}">Ver en Arbolado Urbano</a>
+  </li>
+  <li>
     <b>ID:</b> {{ $data['arbol_id'] }}
   </li>
   <li>
