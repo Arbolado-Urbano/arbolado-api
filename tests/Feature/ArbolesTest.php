@@ -158,14 +158,14 @@ class ArbolesTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_usa_la_localidad_por_defecto_si_la_fuente_no_tiene(): void
+    public function test_deja_la_localidad_vacia_si_la_fuente_no_tiene(): void
     {
         Queue::fake();
         Usuario::factory()->for(Fuente::factory()->state(['localidad' => null]), 'source')->create(['codigo' => 'ABC-123']);
 
         $this->postJson('/arboles', $this->datosArbol())->assertOk();
 
-        $this->assertSame('CABA', Arbol::sole()->localidad);
+        $this->assertNull(Arbol::sole()->localidad);
     }
 
     public function test_genera_ids_de_censo_consecutivos_por_manzana(): void

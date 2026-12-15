@@ -27,13 +27,16 @@ class Aportes extends Migration
       $table->text('notas')->nullable();
       $table->unsignedInteger('fuente_id');
       $table->unsignedInteger('especie_id')->nullable();
-      $table->tinyInteger('cargado')->nullable();
+      // boolean() solo para obtener tinyint(1) como en producción: guarda el estado de moderación (-2, -1, 1, 2)
+      $table->boolean('cargado')->nullable();
       $table->timestamps();
     });
 
     Schema::table('aportes', function (Blueprint $table) {
-      $table->foreign('fuente_id')->references('id')->on('fuentes')->onDelete('cascade');
-      $table->foreign('especie_id')->references('id')->on('especies')->onDelete('cascade');
+      $table->index('fuente_id', 'fuente_id');
+      $table->index('especie_id', 'especie_id');
+      $table->foreign('especie_id', 'aportes_especies_id_foreign')->references('id')->on('especies')->onDelete('cascade');
+      $table->foreign('fuente_id', 'aportes_fuentes_id_foreign')->references('id')->on('fuentes')->onDelete('cascade');
     });
   }
 

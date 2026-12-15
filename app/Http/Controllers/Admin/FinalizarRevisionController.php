@@ -88,7 +88,7 @@ class FinalizarRevisionController extends Controller
                         'lng' => $aporte->lng,
                         'especie_id' => $aporte->especie_id,
                     ];
-                    // La localidad depende de la fuente; si no tiene se usa el valor por defecto de la tabla
+                    // La localidad depende de la fuente; si no tiene queda en null
                     if ($fuente->localidad) $datosArbol['localidad'] = $fuente->localidad;
                     $arbol = Arbol::create($datosArbol);
                     Registro::create([

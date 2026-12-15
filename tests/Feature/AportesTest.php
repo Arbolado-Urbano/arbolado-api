@@ -137,12 +137,16 @@ class AportesTest extends TestCase
             'name' => null,
             'coordinates' => '-34.6',
             'species' => null,
+            'health' => str_repeat('a', 256),
+            'development' => str_repeat('a', 256),
         ]))->assertUnprocessable()->assertJsonValidationErrors([
             'email',
             'name',
             'coordinates',
             'species',
             'speciesUrl',
+            'health',
+            'development',
         ]);
     }
 

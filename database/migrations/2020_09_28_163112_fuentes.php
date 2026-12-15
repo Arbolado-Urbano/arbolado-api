@@ -16,16 +16,16 @@ class Fuentes extends Migration
     Schema::create('fuentes', function (Blueprint $table) {
       $table->increments('id');
       $table->string('nombre');
-      $table->string('slug')->nullable()->unique();
       $table->text('descripcion')->nullable();
-      $table->decimal('lat', 12, 10)->nullable();
-      $table->decimal('lng', 12, 10)->nullable();
-      $table->string('email')->nullable();
+      $table->string('email')->nullable()->unique('email');
+      $table->boolean('censo_org')->nullable()->comment("1: carga de censo realizado por profesional u organización\r\nnull: dato aportado por usuario/a");
       $table->string('facebook')->nullable();
       $table->string('twitter')->nullable();
       $table->string('instagram')->nullable();
       $table->string('url')->nullable();
-      $table->tinyInteger('censo_org')->nullable()->comment("1: carga de censo realizado por profesional u organización null: dato aportado por usuario/a");
+      $table->string('slug')->nullable()->unique('slug_index');
+      $table->decimal('lat', 12, 10)->nullable();
+      $table->decimal('lng', 12, 10)->nullable();
       $table->timestamps();
     });
   }

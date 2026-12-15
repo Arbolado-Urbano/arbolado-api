@@ -278,7 +278,7 @@ Agrega un nuevo aporte (árbol pendiente de aprobación por un administrador).
 | `email`          | string | Sí        | Correo electrónico del contribuyente                                      |
 | `name`           | string | Sí        | Nombre del contribuyente                                                  |
 | `coordinates`    | string | Sí        | Coordenadas geográficas en formato `latitud,longitud` (ej. `-34.6,-58.4`) |
-| `species`        | string | No\*      | Nombre de la especie del árbol. Requerido si no se provee `speciesUrl`    |
+| `species`        | string | No\*      | Nombre de la especie del árbol. Requerido si no se provee `speciesUrl`. Máximo 255 caracteres |
 | `speciesUrl`     | string | No\*      | Slug identificador de la especie. Requerido si no se provee `species`     |
 | `captcha`        | string | Sí        | Token de verificación captcha                                             |
 | `website`        | string | No        | Sitio web del contribuyente                                               |
@@ -286,8 +286,8 @@ Agrega un nuevo aporte (árbol pendiente de aprobación por un administrador).
 | `diameterTrunk`  | string | No        | Diámetro del tronco del árbol                                             |
 | `diameterCanopy` | string | No        | Diámetro de la copa del árbol                                             |
 | `inclination`    | string | No        | Inclinación del árbol                                                     |
-| `health`         | string | No        | Estado fitosanitario del árbol                                            |
-| `development`    | string | No        | Estado de desarrollo del árbol                                            |
+| `health`         | string | No        | Estado fitosanitario del árbol. Máximo 255 caracteres |
+| `development`    | string | No        | Estado de desarrollo del árbol. Máximo 255 caracteres |
 | `notes`          | string | No        | Observaciones o notas adicionales sobre el árbol                          |
 
 _\* Al menos uno de los dos es requerido._

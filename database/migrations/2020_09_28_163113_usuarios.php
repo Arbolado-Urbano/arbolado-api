@@ -15,7 +15,7 @@ class Usuarios extends Migration
   {
     Schema::create('usuarios', function (Blueprint $table) {
       $table->increments('id');
-      $table->string('codigo')->unique();
+      $table->string('codigo')->unique('codigo');
       $table->string('nombre')->nullable();
       $table->unsignedInteger('fuente_id');
       $table->timestamps();

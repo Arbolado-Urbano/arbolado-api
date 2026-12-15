@@ -18,7 +18,7 @@ class Arboles extends Migration
         $table->string('id_censo')->nullable();
         $table->decimal('lat', 12, 10)->nullable();
         $table->decimal('lng', 12, 10)->nullable();
-        $table->string('localidad')->default('CABA');
+        $table->string('localidad')->nullable();
         $table->string('calle')->nullable();
         $table->integer('calle_altura')->nullable();
         $table->string('espacio_verde')->nullable();

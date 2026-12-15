@@ -1,15 +1,15 @@
 # CLAUDE.md
 
-Laravel 13 / PHP 8.4 JSON API for [Arbolado Urbano](https://arboladourbano.com), consumed by [arbolado-client](https://github.com/Arbolado-Urbano/arbolado-client). MySQL database (production runs MariaDB 11.4; local Docker and tests use MySQL). The production schema predates some migrations and differs in places: guard new migrations against objects that may already exist there.
+Laravel 13 / PHP 8.4 JSON API for [Arbolado Urbano](https://arboladourbano.com), consumed by [arbolado-client](https://github.com/Arbolado-Urbano/arbolado-client). MariaDB 11.4 database (production, local Docker and tests), through Laravel's `mysql` connection. The migrations reproduce the production schema exactly, including its legacy index/FK names and column order: keep it that way.
 
 > Keep this file up to date as the project changes, but keep it minimal: only what isn't obvious from reading the code.
 
 ## Commands
 
-- `php artisan docker:up` / `docker:down`: start/stop the local MySQL container
+- `php artisan docker:up` / `docker:down`: start/stop the local MariaDB container
 - `php artisan dev`: run the dev server
 - `php artisan migrate`: run migrations
-- `composer test`: run the PHPUnit suite (`tests/Feature`, `tests/Unit`). It needs the Docker MySQL container: tests run against a separate `arbolado_test` database (created by `docker/mysql/create-test-database.sh` on a fresh volume), because some migrations are MySQL-only.
+- `composer test`: run the PHPUnit suite (`tests/Feature`, `tests/Unit`). It needs the Docker MariaDB container: tests run against a separate `arbolado_test` database (created by `docker/mariadb/create-test-database.sh` on a fresh volume), because some migrations use MySQL/MariaDB-only SQL.
 
 ## Conventions
 

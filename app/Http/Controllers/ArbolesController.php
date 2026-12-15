@@ -182,7 +182,7 @@ class ArbolesController extends Controller
                     'id_censo' => $idCenso,
                     'especie_id' => $especieId,
                 ];
-                // La localidad depende de la fuente del censista; si no tiene se usa el valor por defecto de la tabla
+                // La localidad depende de la fuente del censista; si no tiene queda en null
                 if ($user->source->localidad) $treeData['localidad'] = $user->source->localidad;
                 $arbol = Arbol::create($treeData);
                 $recordData = [

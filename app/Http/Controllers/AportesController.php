@@ -30,7 +30,7 @@ class AportesController extends Controller
             'email'          => 'required|email',
             'name'           => 'required|string',
             'coordinates'    => ['required', 'regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/'],
-            'species'        => 'nullable|string|required_without:speciesUrl',
+            'species'        => 'nullable|string|max:255|required_without:speciesUrl',
             'speciesUrl'     => 'nullable|string|required_without:species',
             'captcha'        => ['required', new CaptchaRule()],
             'website'        => 'nullable|string',
@@ -38,8 +38,8 @@ class AportesController extends Controller
             'diameterTrunk'  => 'nullable|string',
             'diameterCanopy' => 'nullable|string',
             'inclination'    => 'nullable|string',
-            'health'         => 'nullable|string',
-            'development'    => 'nullable|string',
+            'health'         => 'nullable|string|max:255',
+            'development'    => 'nullable|string|max:255',
             'notes'          => 'nullable|string',
         ]);
 

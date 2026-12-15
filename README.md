@@ -22,13 +22,13 @@ Este repositorio contiene una API que se comunica con [Arbolado Client](https://
 
 3.  Generar una clave de aplicación `php artisan key:generate`.
 
-4.  Levantar una instancia de una base de datos [MySQL](https://www.mysql.com/). Para esto hay 2 opciones:
-    - Hacerlo manualmente instalando MySQL y creando una base de datos.
+4.  Levantar una instancia de una base de datos [MariaDB](https://mariadb.org/) 11.4 (la misma versión que producción). Para esto hay 2 opciones:
+    - Hacerlo manualmente instalando MariaDB y creando una base de datos.
     - Levantar un container de Docker con la base de datos `php artisan docker:up`.
 
 5.  Inicializar la base de datos `php artisan migrate`.
 
-6.  (Opcional) Restaurar la base de datos `mysql -u root arbolado < [backup.sql]` (Si se optó por Docker: `docker exec -i arbolado-api-db-1 mysql -u root arbolado < [backup.sql]`).
+6.  (Opcional) Restaurar la base de datos `mariadb -u root arbolado < [backup.sql]` (Si se optó por Docker: `docker exec -i arbolado-api-db-1 mariadb -u root arbolado < [backup.sql]`).
     - El backup debe contener únicamente datos, no estructura.
     - Deshabilitar `foreign key checks` al exportar.
     - No incluir la tabla `migrations`.
@@ -41,11 +41,11 @@ Este repositorio contiene una API que se comunica con [Arbolado Client](https://
 
 ## Tests
 
-Los tests usan una base de datos MySQL separada, `arbolado_test`, en el mismo servidor configurado en `.env`.
+Los tests usan una base de datos MariaDB separada, `arbolado_test`, en el mismo servidor configurado en `.env`.
 
 - Si se usa Docker, la base se crea automáticamente al inicializar un volumen nuevo. Para un volumen existente crearla a mano:
-  `docker exec arbolado-api-db-1 sh -c 'mysql -u root -e "CREATE DATABASE IF NOT EXISTS arbolado_test; GRANT ALL PRIVILEGES ON arbolado_test.* TO \"$MYSQL_USER\"@\"%\";"'`
-- Si MySQL se instaló manualmente, crear la base `arbolado_test` y darle permisos al usuario de `.env`.
+  `docker exec arbolado-api-db-1 sh -c 'mariadb -u root -e "CREATE DATABASE IF NOT EXISTS arbolado_test; GRANT ALL PRIVILEGES ON arbolado_test.* TO \"$MARIADB_USER\"@\"%\";"'`
+- Si MariaDB se instaló manualmente, crear la base `arbolado_test` y darle permisos al usuario de `.env`.
 
 Ejecutar los tests con `composer test`.
 
