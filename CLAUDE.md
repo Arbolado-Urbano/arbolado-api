@@ -9,6 +9,7 @@ Laravel 13 / PHP 8.4 JSON API for [Arbolado Urbano](https://arboladourbano.com),
 - `php artisan docker:up` / `docker:down`: start/stop the local MariaDB container
 - `php artisan dev`: run the dev server
 - `php artisan migrate`: run migrations
+- `php artisan deploy`: deploy HEAD to the server via rsync, `vendor/` built locally with `--no-dev` (`DEPLOY_*` settings in `.env`, excludes for server-only paths in `config/deploy.php`). `config.platform.php` in `composer.json` and the cPanel handler in `public/.htaccess` must match the server's PHP.
 - `composer test`: run the PHPUnit suite (`tests/Feature`, `tests/Unit`). It needs the Docker MariaDB container: tests run against a separate `arbolado_test` database (created by `docker/mariadb/create-test-database.sh` on a fresh volume), because some migrations use MySQL/MariaDB-only SQL.
 
 ## Conventions

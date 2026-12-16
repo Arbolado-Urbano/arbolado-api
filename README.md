@@ -49,6 +49,14 @@ Los tests usan una base de datos MariaDB separada, `arbolado_test`, en el mismo 
 
 Ejecutar los tests con `composer test`.
 
+## Deploy
+
+1. Completar las variables `DEPLOY_*` de `.env` con los datos del servidor.
+
+2. Ejecutar `php artisan deploy`. Sube la versión commiteada (`HEAD`) con sus dependencias de producción, muestra los cambios que se van a hacer en el servidor y pide confirmación antes de subirlos. No corre las migraciones: lista las pendientes.
+
+- `config.platform.php` en `composer.json` y el handler de cPanel en `public/.htaccess` deben coincidir con la versión de PHP del servidor.
+
 ## Instalación para producción
 
 1. Clonar el proyecto en el servidor.
