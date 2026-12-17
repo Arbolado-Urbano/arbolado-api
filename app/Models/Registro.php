@@ -32,6 +32,7 @@ class Registro extends Model
         'arbol_id',
         'usuario_id',
         'fuente_id',
+        'uuid',
     ];
 
     /**

@@ -7,11 +7,13 @@ use App\Models\Arbol;
 use App\Models\Especie;
 use App\Models\Fuente;
 use App\Models\Registro;
+use App\Models\SesionCensista;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ArbolesTest extends TestCase
@@ -41,7 +43,7 @@ class ArbolesTest extends TestCase
             'code' => 'ABC-123',
             'coordinates' => '-34.6,-58.4',
             'species' => 'Tipuana tipu',
-            'captcha' => 'token',
+            'uuid' => (string) Str::uuid(),
         ], $datos);
     }
 
@@ -109,6 +111,7 @@ class ArbolesTest extends TestCase
         Queue::fake();
         $fuente = Fuente::factory()->create(['localidad' => 'La Plata']);
         $usuario = Usuario::factory()->for($fuente, 'source')->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->postJson('/arboles', $this->datosArbol([
             'height' => '12.5',
@@ -138,6 +141,7 @@ class ArbolesTest extends TestCase
         Queue::fake();
         $especie = Especie::factory()->create(['url' => 'tipuana-tipu']);
         Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->postJson('/arboles', $this->datosArbol(['species' => null, 'speciesUrl' => 'tipuana-tipu']))
             ->assertOk();
@@ -150,6 +154,7 @@ class ArbolesTest extends TestCase
     {
         Queue::fake();
         Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->postJson('/arboles', $this->datosArbol(['species' => null, 'speciesUrl' => 'no-existe']))
             ->assertNotFound();
@@ -162,6 +167,7 @@ class ArbolesTest extends TestCase
     {
         Queue::fake();
         Usuario::factory()->for(Fuente::factory()->state(['localidad' => null]), 'source')->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->postJson('/arboles', $this->datosArbol())->assertOk();
 
@@ -172,6 +178,7 @@ class ArbolesTest extends TestCase
     {
         Queue::fake();
         Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->postJson('/arboles', $this->datosArbol(['block' => 'm12']))->assertOk();
         $this->postJson('/arboles', $this->datosArbol(['block' => 'm12']))->assertOk();
@@ -183,6 +190,7 @@ class ArbolesTest extends TestCase
     {
         Queue::fake();
         Usuario::factory()->for(Fuente::factory()->state(['email' => null]), 'source')->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->postJson('/arboles', $this->datosArbol())->assertOk();
 
@@ -194,6 +202,7 @@ class ArbolesTest extends TestCase
         Queue::fake();
         Storage::fake('local');
         Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
 
         $this->post('/arboles', $this->datosArbol([
             'block' => 'M1',
@@ -204,22 +213,20 @@ class ArbolesTest extends TestCase
         Queue::assertPushed(EnviarNuevoArbolEmail::class);
     }
 
-    public function test_rechaza_un_codigo_de_censista_inexistente(): void
-    {
-        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
-
-        $this->assertSame(0, Arbol::count());
-    }
-
     public function test_valida_los_datos_del_arbol(): void
     {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
         $this->postJson('/arboles', $this->datosArbol([
+            'uuid' => 'no-es-un-uuid',
             'coordinates' => 'no-es-una-coordenada',
             'species' => null,
             'place' => 'vereda',
             'coverage' => '0-10',
             'vitality' => 5,
         ]))->assertUnprocessable()->assertJsonValidationErrors([
+            'uuid',
             'coordinates',
             'species',
             'speciesUrl',
@@ -229,13 +236,200 @@ class ArbolesTest extends TestCase
         ]);
     }
 
-    public function test_requiere_captcha_valido(): void
+    public function test_requiere_uuid(): void
     {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        $this->postJson('/arboles', $this->datosArbol(['uuid' => null]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('uuid');
+    }
+
+    public function test_no_pide_captcha_con_sesion(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
         $this->captchaValido(false);
+
+        $this->postJson('/arboles', $this->datosArbol())->assertOk();
+
+        $this->assertSame(1, Arbol::count());
+    }
+
+    public function test_devuelve_401_sin_sesion_antes_de_validar_los_datos(): void
+    {
         Usuario::factory()->create(['codigo' => 'ABC-123']);
 
+        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
+        $this->postJson('/arboles', ['code' => 'ABC-123'])->assertUnauthorized();
+
+        $this->assertSame(0, Arbol::count());
+    }
+
+    public function test_devuelve_401_con_una_cookie_desconocida(): void
+    {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+
+        $this->withCredentials()
+            ->withUnencryptedCookie(SesionCensista::COOKIE, 'inventado')
+            ->postJson('/arboles', $this->datosArbol())
+            ->assertUnauthorized();
+    }
+
+    public function test_devuelve_401_si_el_codigo_no_es_el_de_la_sesion(): void
+    {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        Usuario::factory()->create(['codigo' => 'XYZ-789']);
+        $this->abrirSesion('ABC-123');
+
+        $this->postJson('/arboles', $this->datosArbol(['code' => 'XYZ-789']))->assertUnauthorized();
+
+        $this->assertSame(0, Arbol::count());
+    }
+
+    public function test_devuelve_401_si_el_usuario_de_la_sesion_fue_borrado(): void
+    {
+        $usuario = Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+        $usuario->delete();
+
+        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
+    }
+
+    public function test_la_sesion_vence_a_los_7_dias_sin_uso(): void
+    {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        $this->travel(SesionCensista::DIAS_INACTIVIDAD)->days();
+        $this->travel(1)->minutes();
+
+        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
+    }
+
+    public function test_cada_envio_aceptado_renueva_la_sesion(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        $this->travel(6)->days();
+        $this->postJson('/arboles', $this->datosArbol())->assertOk();
+        $this->travel(6)->days();
+        $this->postJson('/arboles', $this->datosArbol())->assertOk();
+
+        $this->assertSame(2, Arbol::count());
+    }
+
+    public function test_un_envio_rechazado_no_renueva_la_sesion(): void
+    {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        $this->travel(6)->days();
+        $this->postJson('/arboles', $this->datosArbol(['coordinates' => 'mal']))->assertUnprocessable();
+        $this->travel(2)->days();
+
+        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
+    }
+
+    public function test_la_sesion_dura_como_maximo_30_dias(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        foreach (range(1, 4) as $semana) {
+            $this->travel(6)->days();
+            $this->postJson('/arboles', $this->datosArbol())->assertOk();
+        }
+        $this->travel(5)->days();
+        $this->postJson('/arboles', $this->datosArbol())->assertOk();
+        $this->travel(2)->days();
+
+        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
+    }
+
+    public function test_sin_recordar_datos_la_sesion_vence_a_la_hora(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123', recordar: false);
+
+        $this->travel(59)->minutes();
+        $this->postJson('/arboles', $this->datosArbol())->assertOk();
+        $this->travel(2)->minutes();
+
+        $this->postJson('/arboles', $this->datosArbol())->assertUnauthorized();
+    }
+
+    public function test_rechaza_un_origen_ajeno(): void
+    {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        $this->postJson('/arboles', $this->datosArbol(), ['Origin' => 'https://otro-sitio.example'])
+            ->assertForbidden();
+
+        $this->assertSame(0, Arbol::count());
+    }
+
+    public function test_acepta_un_origen_permitido(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        $this->postJson('/arboles', $this->datosArbol(), ['Origin' => 'https://arboladourbano.com'])
+            ->assertOk()
+            ->assertHeader('Access-Control-Allow-Origin', 'https://arboladourbano.com')
+            ->assertHeader('Access-Control-Allow-Credentials', 'true');
+    }
+
+    public function test_el_mismo_uuid_crea_un_solo_arbol(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+        $datos = $this->datosArbol();
+
+        $this->postJson('/arboles', $datos)->assertOk()->assertExactJson([]);
+        $this->postJson('/arboles', $datos)->assertOk()->assertExactJson([]);
+
+        $this->assertSame(1, Arbol::count());
+        $this->assertSame($datos['uuid'], Registro::sole()->uuid);
+        Queue::assertPushedTimes(EnviarNuevoArbolEmail::class, 1);
+    }
+
+    public function test_devuelve_409_si_otro_usuario_uso_el_uuid(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        Usuario::factory()->create(['codigo' => 'XYZ-789']);
+        $datos = $this->datosArbol();
+        $this->abrirSesion('ABC-123');
+        $this->postJson('/arboles', $datos)->assertOk();
+
+        $this->abrirSesion('XYZ-789');
+        $this->postJson('/arboles', array_merge($datos, ['code' => 'XYZ-789']))->assertConflict();
+
+        $this->assertSame(1, Arbol::count());
+        Queue::assertPushedTimes(EnviarNuevoArbolEmail::class, 1);
+    }
+
+    public function test_limita_los_envios_por_sesion(): void
+    {
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        $this->abrirSesion('ABC-123');
+
+        foreach (range(1, 60) as $intento) {
+            $this->postJson('/arboles', $this->datosArbol(['coordinates' => 'mal']))->assertUnprocessable();
+        }
+
         $this->postJson('/arboles', $this->datosArbol())
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors('captcha');
+            ->assertTooManyRequests()
+            ->assertHeader('Retry-After');
     }
 }

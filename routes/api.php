@@ -6,6 +6,7 @@ use App\Http\Controllers\AportesController;
 use App\Http\Controllers\ArbolesController;
 use App\Http\Controllers\EspeciesController;
 use App\Http\Controllers\FuentesController;
+use App\Http\Controllers\SesionController;
 use App\Http\Controllers\UsuariosController;
 use App\Http\Controllers\Admin\AportesPendientesController;
 use App\Http\Controllers\Admin\FinalizarRevisionController;
@@ -19,9 +20,11 @@ Route::get('/fuentes/{slug}', [FuentesController::class, 'getTrees']);
 Route::get('/especies', [EspeciesController::class, 'list']);
 Route::get('/arboles', [ArbolesController::class, 'list']);
 Route::get('/arboles/{id}', [ArbolesController::class, 'get']);
-Route::post('/arboles', [ArbolesController::class, 'add']);
+Route::post('/arboles', [ArbolesController::class, 'add'])
+    ->middleware(['origen.permitido', 'sesion.censista', 'throttle:arboles']);
 Route::post('/aportes', [AportesController::class, 'add']);
-Route::post('/usuarios', [UsuariosController::class, 'get']);
+Route::post('/usuarios', [UsuariosController::class, 'get'])->middleware('throttle:usuarios');
+Route::delete('/sesion', [SesionController::class, 'destroy'])->middleware('origen.permitido');
 Route::post('/identificar', [EspeciesController::class, 'identify']);
 
 // Moderación administrativa (protegida por token).

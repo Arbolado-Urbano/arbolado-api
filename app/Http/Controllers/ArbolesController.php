@@ -7,12 +7,11 @@ use App\Models\Arbol;
 use App\Models\Registro;
 use App\Models\Usuario;
 
-use App\Rules\CaptchaRule;
-
 use App\Jobs\EnviarNuevoArbolEmail;
 
 use Carbon\Carbon;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
@@ -117,7 +116,8 @@ class ArbolesController extends Controller
     }
 
     /**
-     * Agregar un nuevo árbol
+     * Agregar un nuevo árbol, a nombre del usuario de la sesión de censista (ver el middleware `sesion.censista`).
+     * Un envío repetido con el mismo `uuid` no crea otro árbol.
      *
      * @param  \Illuminate\Http\Request $request
      * @return \Illuminate\Http\Response
@@ -125,11 +125,11 @@ class ArbolesController extends Controller
     public function add(Request $request)
     {
         $data = $request->validate([
+            'uuid'           => 'required|uuid',
             'code'           => 'required|string',
             'coordinates'    => ['required', 'regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/'],
             'species'        => 'nullable|string|required_without:speciesUrl',
             'speciesUrl'     => 'nullable|string|required_without:species',
-            'captcha'        => ['required', new CaptchaRule()],
             'block'          => 'nullable|string',
             'street'         => 'nullable|string',
             'streetNumber'   => 'nullable|string',
@@ -147,8 +147,10 @@ class ArbolesController extends Controller
             'notes'          => 'nullable|string',
         ]);
 
-        $user = Usuario::where('usuarios.codigo', $data['code'])->with('source')->first();
-        if (!$user) abort(401);
+        $user = $request->attributes->get('sesion')->user->load('source');
+
+        $duplicado = $this->respuestaDuplicado($data['uuid'], $user);
+        if ($duplicado) return $duplicado;
 
         try {
             DB::transaction(function () use ($data, $user, $request) {
@@ -201,6 +203,7 @@ class ArbolesController extends Controller
                     'arbol_id' => $arbol->id,
                     'usuario_id' => $user->id,
                     'fuente_id' => $user->source->id,
+                    'uuid' => $data['uuid'],
                 ];
                 Registro::create($recordData);
                 // Email admin
@@ -232,10 +235,33 @@ class ArbolesController extends Controller
             return response()->json();
         } catch (HttpExceptionInterface $e) {
             throw $e;
+        } catch (UniqueConstraintViolationException $e) {
+            // Otro envío con el mismo uuid lo creó mientras tanto
+            $duplicado = $this->respuestaDuplicado($data['uuid'], $user);
+            if ($duplicado) return $duplicado;
+            \Log::error('Nuevo árbol - error al crear nuevo árbol:');
+            \Log::error($e);
+            abort(500);
         } catch (\Throwable $th) {
             \Log::error('Nuevo árbol - error al crear nuevo árbol:');
             \Log::error($th);
             abort(500);
         }
+    }
+
+    /**
+     * Respuesta para un árbol que ya se envió con el mismo uuid.
+     *
+     * @param  string  $uuid
+     * @param  \App\Models\Usuario  $user  Usuario que lo envía.
+     * @return \Illuminate\Http\JsonResponse|null  200 si ya lo envió el mismo usuario, 409 si lo envió otro, null si
+     *                                              no existe.
+     */
+    private function respuestaDuplicado(string $uuid, Usuario $user)
+    {
+        $registro = Registro::select(['usuario_id'])->where('uuid', $uuid)->first();
+        if (!$registro) return null;
+        if ((int) $registro->usuario_id !== $user->id) abort(409);
+        return response()->json();
     }
 }

@@ -10,6 +10,7 @@ use App\Models\Fuente;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class AportesTest extends TestCase
@@ -30,6 +31,7 @@ class AportesTest extends TestCase
             'coordinates' => '-34.6,-58.4',
             'species' => 'Un jacarandá',
             'captcha' => 'token',
+            'uuid' => (string) Str::uuid(),
         ], $datos);
     }
 
@@ -157,5 +159,25 @@ class AportesTest extends TestCase
         $this->postJson('/aportes', $this->datosAporte())
             ->assertUnprocessable()
             ->assertJsonValidationErrors('captcha');
+    }
+
+    public function test_requiere_uuid(): void
+    {
+        $this->postJson('/aportes', $this->datosAporte(['uuid' => null]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('uuid');
+    }
+
+    public function test_el_mismo_uuid_crea_un_solo_aporte(): void
+    {
+        Mail::fake();
+        $datos = $this->datosAporte();
+
+        $this->postJson('/aportes', $datos)->assertOk();
+        $this->postJson('/aportes', $datos)->assertOk();
+
+        $this->assertSame($datos['uuid'], Aporte::sole()->uuid);
+        Mail::assertSent(AporteCorreo::class, 1);
+        Mail::assertSent(AporteConfirmacion::class, 1);
     }
 }

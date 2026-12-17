@@ -11,6 +11,7 @@ use App\Mail\AporteConfirmacion as AporteConfirmacionCorreo;
 
 use App\Rules\CaptchaRule;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 class AportesController extends Controller
 {
     /**
-     * Agregar un nuevo aporte
+     * Agregar un nuevo aporte. Un envío repetido con el mismo `uuid` no crea otro aporte.
      *
      * @param  \Illuminate\Http\Request $request
      * @return \Illuminate\Http\Response
@@ -27,6 +28,7 @@ class AportesController extends Controller
     public function add(Request $request)
     {
         $data = $request->validate([
+            'uuid'           => 'required|uuid',
             'email'          => 'required|email',
             'name'           => 'required|string',
             'coordinates'    => ['required', 'regex:/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/'],
@@ -42,6 +44,10 @@ class AportesController extends Controller
             'development'    => 'nullable|string|max:255',
             'notes'          => 'nullable|string',
         ]);
+
+        if (Aporte::where('uuid', $data['uuid'])->exists()) {
+            return response()->json();
+        }
 
         // Las fuentes censistas deben cargar árboles con su código, no como aportes
         $esFuenteCensista = Fuente::where('email', $data['email'])->has('users')->exists();
@@ -84,6 +90,7 @@ class AportesController extends Controller
                     'fuente_id' => $fuenteId,
                     'especie_id' => $especieId,
                     'notas' => $data['notes'] ?? null,
+                    'uuid' => $data['uuid'],
                 ]);
             });
             
@@ -121,6 +128,14 @@ class AportesController extends Controller
             return response()->json();
         } catch (HttpExceptionInterface $e) {
             throw $e;
+        } catch (UniqueConstraintViolationException $e) {
+            // Otro envío con el mismo uuid lo creó mientras tanto
+            if (Aporte::where('uuid', $data['uuid'])->exists()) {
+                return response()->json();
+            }
+            \Log::error('Nuevo aporte - error al crear nuevo aporte:');
+            \Log::error($e);
+            abort(500);
         } catch (\Throwable $th) {
             \Log::error('Nuevo aporte - error al crear nuevo aporte:');
             \Log::error($th);

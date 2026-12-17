@@ -6,13 +6,23 @@
 | /especies       | GET    | Listar especies                                                     |
 | /arboles        | GET    | Listar árboles                                                      |
 | /arboles/{id}   | GET    | Mostrar los detalles de un árbol                                    |
-| /usuarios       | POST   | Obtener la fuente a la que pertenece un usuario                     |
-| /arboles (POST) | POST   | Agregar un nuevo árbol                                              |
+| /usuarios       | POST   | Obtener la fuente de un usuario y abrir una sesión de censista      |
+| /arboles (POST) | POST   | Agregar un nuevo árbol (requiere sesión de censista)                |
 | /aportes        | POST   | Agregar un nuevo aporte                                             |
+| /sesion         | DELETE | Cerrar la sesión de censista del navegador                          |
 | /identificar    | POST   | Identificar una especie a partir de fotos usando la API de PlantNet |
 
 - Las rutas que devuelven datos responden en formato `application/json`.
 - Las rutas `POST` esperan el cuerpo de la petición en formato `multipart/form-data`.
+
+### Sesión de censista
+
+`POST /usuarios` abre una sesión con la cookie `__Host-arbolado_sesion` (`HttpOnly; Secure; SameSite=Lax; Path=/`), que `POST /arboles` exige en lugar de un captcha. El cliente la manda con `credentials: 'include'` (CORS con `supports_credentials`).
+
+- La cookie guarda un token aleatorio; la base (`sesiones_censistas`) guarda solo su hash SHA-256.
+- Vence a los 7 días sin un envío aceptado, y a los 30 días como máximo. Sin "Recordar datos" (`remember=0`) vence a la hora, y la cookie no lleva `Max-Age`.
+- Una sola por navegador: validar otro código reemplaza la sesión de la cookie.
+- `POST /arboles` y `DELETE /sesion` responden `403` a un `Origin` que no esté en `allowed_origins` de `config/cors.php`.
 
 ### Rutas de administración
 
@@ -198,46 +208,54 @@ type Response = {
 
 ## `POST /usuarios`
 
-Determina a qué fuente pertenece un usuario a partir de su código.
+Determina a qué fuente pertenece un usuario a partir de su código y abre una [sesión de censista](#sesión-de-censista). Límite: 10 intentos por minuto y 50 por hora por IP.
 
 ### Cuerpo de la petición
 
-| Campo     | Tipo   | Requerido | Descripción                          |
-| --------- | ------ | --------- | ------------------------------------ |
-| `code`    | string | Sí        | Código de identificación del usuario |
-| `captcha` | string | Sí        | Token de verificación captcha        |
+| Campo      | Tipo    | Requerido | Descripción                                                                                  |
+| ---------- | ------- | --------- | -------------------------------------------------------------------------------------------- |
+| `code`     | string  | Sí        | Código de identificación del usuario                                                         |
+| `captcha`  | string  | Sí        | Token de verificación captcha                                                                |
+| `remember` | boolean | No        | Si el usuario eligió "Recordar datos". `0` abre una sesión de una hora. Por defecto `1`       |
 
 ### Respuesta exitosa — `200 OK`
+
+Con la cookie de sesión (`Set-Cookie: __Host-arbolado_sesion=...`).
 
 ```ts
 type Response = {
     slug: string;
+    lat: number | null;
+    lng: number | null;
 };
 ```
 
 ### Códigos de estado
 
-| Código | Descripción                                      |
-| ------ | ------------------------------------------------ |
-| `200`  | Éxito. Devuelve el slug de la fuente del usuario |
-| `404`  | No existe un usuario con el `code` indicado      |
-| `422`  | Algún campo del cuerpo no superó la validación   |
+| Código | Descripción                                                   |
+| ------ | ------------------------------------------------------------- |
+| `200`  | Éxito. Devuelve la fuente del usuario y abre la sesión        |
+| `404`  | No existe un usuario con el `code` indicado                   |
+| `422`  | Algún campo del cuerpo no superó la validación                |
+| `429`  | Demasiados intentos. Incluye `Retry-After` en segundos        |
 
 ---
 
 ## `POST /arboles`
 
-Agrega un nuevo árbol al sistema.
+Agrega un nuevo árbol al sistema. Requiere una [sesión de censista](#sesión-de-censista) del usuario del `code`: si no la hay, responde `401` antes de validar los campos, y el cliente vuelve a validar el código con `POST /usuarios`. Límite: 60 envíos por minuto por sesión.
+
+Un envío repetido con el mismo `uuid` responde `200` sin crear otro árbol ni mandar otro email.
 
 ### Cuerpo de la petición
 
 | Campo            | Tipo   | Requerido | Descripción                                                               |
 | ---------------- | ------ | --------- | ------------------------------------------------------------------------- |
-| `code`           | string | Sí        | Código de identificación del usuario que registra el árbol                |
+| `uuid`           | string | Sí        | UUID generado por el cliente al cargar el árbol. Clave de idempotencia    |
+| `code`           | string | Sí        | Código del usuario que registra el árbol: el de la sesión                 |
 | `coordinates`    | string | Sí        | Coordenadas geográficas en formato `latitud,longitud` (ej. `-34.6,-58.4`) |
 | `species`        | string | No\*      | Nombre de la especie del árbol. Requerido si no se provee `speciesUrl`    |
 | `speciesUrl`     | string | No\*      | Slug identificador de la especie. Requerido si no se provee `species`     |
-| `captcha`        | string | Sí        | Token de verificación captcha                                             |
 | `block`          | string | Sí        | Manzana o bloque donde se encuentra el árbol                              |
 | `orientation`    | string | Sí        | Orientación o frente del árbol respecto a la vía pública                  |
 | `height`         | string | No        | Altura del árbol                                                          |
@@ -260,21 +278,25 @@ type Response = {}; // Objeto JSON vacío
 
 | Código | Descripción                                                                   |
 | ------ | ----------------------------------------------------------------------------- |
-| `200`  | Éxito. El árbol fue creado correctamente                                      |
-| `401`  | El `code` de usuario no corresponde a ningún usuario registrado               |
+| `200`  | Éxito. El árbol fue creado, o ya existía con ese `uuid`                       |
+| `401`  | No hay una sesión vigente, o el `code` no es el del usuario de la sesión       |
+| `403`  | El `Origin` no está permitido                                                 |
 | `404`  | El `speciesUrl` fue provisto pero no se encontró ninguna especie con ese slug |
+| `409`  | Otro usuario ya envió un árbol con ese `uuid`                                 |
 | `422`  | Algún campo del cuerpo no superó la validación                                |
+| `429`  | Demasiados envíos. Incluye `Retry-After` en segundos                          |
 
 ---
 
 ## `POST /aportes`
 
-Agrega un nuevo aporte (árbol pendiente de aprobación por un administrador).
+Agrega un nuevo aporte (árbol pendiente de aprobación por un administrador). Un envío repetido con el mismo `uuid` responde `200` sin crear otro aporte ni mandar otros emails.
 
 ### Cuerpo de la petición
 
 | Campo            | Tipo   | Requerido | Descripción                                                               |
 | ---------------- | ------ | --------- | ------------------------------------------------------------------------- |
+| `uuid`           | string | Sí        | UUID generado por el cliente al cargar el árbol. Clave de idempotencia    |
 | `email`          | string | Sí        | Correo electrónico del contribuyente                                      |
 | `name`           | string | Sí        | Nombre del contribuyente                                                  |
 | `coordinates`    | string | Sí        | Coordenadas geográficas en formato `latitud,longitud` (ej. `-34.6,-58.4`) |
@@ -302,9 +324,27 @@ type Response = {}; // Objeto JSON vacío
 
 | Código | Descripción                                                                   |
 | ------ | ----------------------------------------------------------------------------- |
-| `200`  | Éxito. El aporte fue registrado y queda pendiente de aprobación               |
+| `200`  | Éxito. El aporte fue registrado y queda pendiente de aprobación, o ya existía con ese `uuid` |
 | `404`  | El `speciesUrl` fue provisto pero no se encontró ninguna especie con ese slug |
+| `409`  | El `email` pertenece a una fuente censista (`{"error": "census_source"}`): debe cargar el árbol con su código |
 | `422`  | Algún campo del cuerpo no superó la validación                                |
+
+---
+
+## `DELETE /sesion`
+
+Cierra la [sesión de censista](#sesión-de-censista) del navegador: la borra y vence la cookie (`Max-Age=0`). El cliente la llama al terminar cada envío sin "Recordar datos" y cuando el usuario desmarca esa opción.
+
+### Respuesta exitosa — `204 No Content`
+
+También si no había sesión.
+
+### Códigos de estado
+
+| Código | Descripción                    |
+| ------ | ------------------------------ |
+| `204`  | Éxito                          |
+| `403`  | El `Origin` no está permitido  |
 
 ---
 

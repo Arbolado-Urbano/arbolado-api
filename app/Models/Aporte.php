@@ -28,7 +28,8 @@ class Aporte extends Model
       'etapa_desarrollo',
       'notas',
       'fuente_id',
-      'especie_id'
+      'especie_id',
+      'uuid',
     ];
 
     /**

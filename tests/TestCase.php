@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\SesionCensista;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 
@@ -48,5 +49,23 @@ abstract class TestCase extends BaseTestCase
     protected function adminHeaders(): array
     {
         return ['Authorization' => 'Bearer '.config('services.admin.token')];
+    }
+
+    /**
+     * Abrir una sesión de censista con `POST /usuarios` y mandar su cookie en los pedidos siguientes.
+     *
+     * @param  string  $codigo
+     * @param  bool  $recordar
+     * @return string  El token de la cookie.
+     */
+    protected function abrirSesion(string $codigo, bool $recordar = true): string
+    {
+        $token = $this->postJson('/usuarios', ['code' => $codigo, 'captcha' => 'token', 'remember' => $recordar])
+            ->assertOk()
+            ->getCookie(SesionCensista::COOKIE, false)
+            ->getValue();
+        $this->withCredentials()->withUnencryptedCookie(SesionCensista::COOKIE, $token);
+
+        return $token;
     }
 }

@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'admin.token' => \App\Http\Middleware\AdminToken::class,
+            'origen.permitido' => \App\Http\Middleware\OrigenPermitido::class,
+            'sesion.censista' => \App\Http\Middleware\SesionCensista::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
