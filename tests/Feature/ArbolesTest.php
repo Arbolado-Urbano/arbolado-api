@@ -289,6 +289,18 @@ class ArbolesTest extends TestCase
         $this->assertSame(0, Arbol::count());
     }
 
+    public function test_acepta_el_codigo_escrito_como_al_abrir_la_sesion(): void
+    {
+        Queue::fake();
+        Usuario::factory()->create(['codigo' => 'ABC-123']);
+        // El teclado del celular pone la mayúscula y el autocorrector un espacio: la sesión se abre igual
+        $this->abrirSesion('abc-123 ');
+
+        $this->postJson('/arboles', $this->datosArbol(['code' => 'abc-123 ']))->assertOk();
+
+        $this->assertSame(1, Arbol::count());
+    }
+
     public function test_devuelve_401_si_el_usuario_de_la_sesion_fue_borrado(): void
     {
         $usuario = Usuario::factory()->create(['codigo' => 'ABC-123']);
