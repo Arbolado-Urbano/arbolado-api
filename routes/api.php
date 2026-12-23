@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\AportesController;
 use App\Http\Controllers\ArbolesController;
+use App\Http\Controllers\ErroresController;
 use App\Http\Controllers\EspeciesController;
 use App\Http\Controllers\FuentesController;
 use App\Http\Controllers\SesionController;
@@ -25,6 +26,8 @@ Route::post('/arboles', [ArbolesController::class, 'add'])
 Route::post('/aportes', [AportesController::class, 'add']);
 Route::post('/usuarios', [UsuariosController::class, 'get'])->middleware('throttle:usuarios');
 Route::delete('/sesion', [SesionController::class, 'destroy'])->middleware('origen.permitido');
+Route::post('/errores', [ErroresController::class, 'add'])
+    ->middleware(['origen.permitido', 'throttle:errores']);
 Route::post('/identificar', [EspeciesController::class, 'identify']);
 
 // Moderación administrativa (protegida por token).

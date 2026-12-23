@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\SesionCensista;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -28,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
         // Envíos de árboles, por sesión de censista (la deja `sesion.censista`)
         RateLimiter::for('arboles', fn (Request $request) => Limit::perMinute(60)->by(
             'sesion:'.($request->attributes->get('sesion')?->id ?? $request->ip())
+        ));
+        // Reportes de errores del cliente, por cookie de sesión (el controlador la valida después)
+        RateLimiter::for('errores', fn (Request $request) => Limit::perMinute(10)->by(
+            'errores:'.hash('sha256', (string) ($request->cookie(SesionCensista::COOKIE) ?: $request->ip()))
         ));
 
         Response::macro('validJson', function ($key = null, $default = null) {

@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Errores que reportan los navegadores de los censistas (`POST /errores`)
+        'cliente' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/cliente.log'),
+            'level' => 'debug',
+            'days' => env('LOG_CLIENTE_DAYS', 30),
+            'replace_placeholders' => true,
+        ],
+
         'slack' => [
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),

@@ -10,6 +10,7 @@
 | /arboles (POST) | POST   | Agregar un nuevo árbol (requiere sesión de censista)                |
 | /aportes        | POST   | Agregar un nuevo aporte                                             |
 | /sesion         | DELETE | Cerrar la sesión de censista del navegador                          |
+| /errores        | POST   | Registrar errores del cliente (requiere sesión de censista)         |
 | /identificar    | POST   | Identificar una especie a partir de fotos usando la API de PlantNet |
 
 - Las rutas que devuelven datos responden en formato `application/json`.
@@ -22,7 +23,7 @@
 - La cookie guarda un token aleatorio; la base (`sesiones_censistas`) guarda solo su hash SHA-256.
 - Vence a los 7 días sin un envío aceptado, y a los 30 días como máximo. Sin "Recordar datos" (`remember=0`) vence a la hora, y la cookie no lleva `Max-Age`.
 - Una sola por navegador: validar otro código reemplaza la sesión de la cookie.
-- `POST /arboles` y `DELETE /sesion` responden `403` a un `Origin` que no esté en `allowed_origins` de `config/cors.php`.
+- `POST /arboles`, `DELETE /sesion` y `POST /errores` responden `403` a un `Origin` que no esté en `allowed_origins` de `config/cors.php`.
 
 ### Rutas de administración
 
@@ -345,6 +346,42 @@ También si no había sesión.
 | ------ | ------------------------------ |
 | `204`  | Éxito                          |
 | `403`  | El `Origin` no está permitido  |
+
+---
+
+## `POST /errores`
+
+Registra errores que ocurrieron en el navegador de un censista, en el log `cliente` (`storage/logs/cliente-AAAA-MM-DD.log`, se guardan 30 días o `LOG_CLIENTE_DAYS`). Cada línea lleva el `usuario_id` de la sesión y el `User-Agent` del pedido.
+
+Exige una [sesión de censista](#sesión-de-censista) vigente, sin el `code` (cualquier sesión alcanza), y no la renueva. Se limita a 10 pedidos por minuto por cookie.
+
+### Cuerpo de la petición
+
+En formato `application/json`, a diferencia de las demás rutas `POST`: manda varios errores juntos.
+
+```ts
+type Body = {
+    errores: {          // Entre 1 y 20
+        mensaje: string;   // Hasta 1000 caracteres
+        stack?: string;    // Hasta 5000 caracteres
+        url?: string;      // Ruta de la página donde ocurrió, hasta 500 caracteres
+        fecha?: string;    // Cuándo ocurrió (ISO 8601): pudo ser sin conexión, mucho antes del pedido
+        veces?: number;    // Cuántas veces ocurrió el mismo error
+    }[];
+};
+```
+
+### Respuesta exitosa — `204 No Content`
+
+### Códigos de estado
+
+| Código | Descripción                                    |
+| ------ | ---------------------------------------------- |
+| `204`  | Éxito                                          |
+| `401`  | No hay una sesión de censista vigente          |
+| `403`  | El `Origin` no está permitido                  |
+| `422`  | Algún campo del cuerpo no superó la validación |
+| `429`  | Demasiados pedidos                             |
 
 ---
 
